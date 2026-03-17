@@ -304,7 +304,8 @@ async function createSandbox(gpu) {
   const chatUiUrl = process.env.CHAT_UI_URL || 'http://127.0.0.1:18789';
   const envArgs = [`CHAT_UI_URL=${chatUiUrl}`];
   if (process.env.NVIDIA_API_KEY) {
-    envArgs.push(`NVIDIA_API_KEY=${process.env.NVIDIA_API_KEY}`);
+    const safeKey = process.env.NVIDIA_API_KEY.replace(/'/g, "'\\''");
+    envArgs.push(`NVIDIA_API_KEY='${safeKey}'`);
   }
   if (process.env.NGC_API_KEY) {
     const safeKey = process.env.NGC_API_KEY.replace(/'/g, "'\\''");
