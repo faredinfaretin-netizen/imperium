@@ -307,7 +307,8 @@ async function createSandbox(gpu) {
     envArgs.push(`NVIDIA_API_KEY=${process.env.NVIDIA_API_KEY}`);
   }
   if (process.env.NGC_API_KEY) {
-    envArgs.push(`NGC_API_KEY=${process.env.NGC_API_KEY}`);
+    const safeKey = process.env.NGC_API_KEY.replace(/'/g, "'\\''");
+    envArgs.push(`NGC_API_KEY='${safeKey}'`);
   }
   // set -o pipefail ensures the openshell exit code propagates through the awk pipe.
   // Without it, awk's exit code (always 0) would mask a failed sandbox create.

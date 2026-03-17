@@ -136,9 +136,11 @@ function startNimContainer(sandboxName, model, port = 8000) {
   // Stop any existing container with same name
   run(`docker rm -f ${name} 2>/dev/null || true`, { ignoreError: true });
 
-  // NGC_API_KEY is required by NIM images to pull model weights from NGC
+  // NGC_API_KEY is required by NIM images to pull model weights from NGC.
+  // Single-quote the value to prevent shell interpretation of special chars.
   const ngcKey = process.env.NGC_API_KEY || process.env.NVIDIA_API_KEY || "";
-  const envFlags = ngcKey ? `-e NGC_API_KEY="${ngcKey}"` : "";
+  const safeNgcKey = ngcKey.replace(/'/g, "'\\''");
+  const envFlags = ngcKey ? `-e NGC_API_KEY='${safeNgcKey}'` : "";
 
   console.log(`  Starting NIM container: ${name}`);
   run(
