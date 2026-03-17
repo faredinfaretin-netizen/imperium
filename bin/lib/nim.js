@@ -136,9 +136,13 @@ function startNimContainer(sandboxName, model, port = 8000) {
   // Stop any existing container with same name
   run(`docker rm -f ${name} 2>/dev/null || true`, { ignoreError: true });
 
+  // NGC_API_KEY is required by NIM images to pull model weights from NGC
+  const ngcKey = process.env.NGC_API_KEY || process.env.NVIDIA_API_KEY || "";
+  const envFlags = ngcKey ? `-e NGC_API_KEY="${ngcKey}"` : "";
+
   console.log(`  Starting NIM container: ${name}`);
   run(
-    `docker run -d --gpus all -p ${port}:8000 --name ${name} --shm-size 16g ${image}`
+    `docker run -d --gpus all ${envFlags} -p ${port}:8000 --name ${name} --shm-size 16g ${image}`
   );
   return name;
 }
