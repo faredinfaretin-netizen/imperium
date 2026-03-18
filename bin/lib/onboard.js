@@ -5,7 +5,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { ROOT, SCRIPTS, run, runCapture } = require("./runner");
+const { ROOT, SCRIPTS, run, runCapture, validateName } = require("./runner");
 const { prompt, ensureApiKey, getCredential } = require("./credentials");
 const registry = require("./registry");
 const nim = require("./nim");
@@ -142,6 +142,13 @@ async function createSandbox(gpu) {
     console.error(`  Invalid sandbox name: '${sandboxName}'`);
     console.error("  Names must be lowercase, contain only letters, numbers, and hyphens,");
     console.error("  and must start and end with a letter or number.");
+    process.exit(1);
+  }
+
+  try {
+    validateName(sandboxName, "Sandbox name");
+  } catch (err) {
+    console.error(`  ${err.message}`);
     process.exit(1);
   }
 
