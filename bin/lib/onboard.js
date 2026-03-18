@@ -320,15 +320,14 @@ async function createSandbox(gpu) {
   // --gpu is intentionally omitted. See comment in startGateway().
 
   console.log(`  Creating sandbox '${sandboxName}' (this takes a few minutes on first run)...`);
+  const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
   const chatUiUrl = process.env.CHAT_UI_URL || 'http://127.0.0.1:18789';
-  const envArgs = [`CHAT_UI_URL=${chatUiUrl}`];
+  const envArgs = [`CHAT_UI_URL=${shellQuote(chatUiUrl)}`];
   if (process.env.NVIDIA_API_KEY) {
-    const safeKey = process.env.NVIDIA_API_KEY.replace(/'/g, "'\\''");
-    envArgs.push(`NVIDIA_API_KEY='${safeKey}'`);
+    envArgs.push(`NVIDIA_API_KEY=${shellQuote(process.env.NVIDIA_API_KEY)}`);
   }
   if (process.env.NGC_API_KEY) {
-    const safeKey = process.env.NGC_API_KEY.replace(/'/g, "'\\''");
-    envArgs.push(`NGC_API_KEY='${safeKey}'`);
+    envArgs.push(`NGC_API_KEY=${shellQuote(process.env.NGC_API_KEY)}`);
   }
   // set -o pipefail ensures the openshell exit code propagates through the awk pipe.
   // Without it, awk's exit code (always 0) would mask a failed sandbox create.
@@ -576,16 +575,18 @@ async function setupNim(sandboxName, gpu) {
 async function setupInference(sandboxName, model, provider) {
   step(5, 7, "Setting up inference provider");
 
+  const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
+
   if (provider === "nvidia-nim") {
     // Create nvidia-nim provider
     run(
       `openshell provider create --name nvidia-nim --type openai ` +
-      `--credential "NVIDIA_API_KEY=${process.env.NVIDIA_API_KEY}" ` +
+      `--credential "NVIDIA_API_KEY=${shellQuote(process.env.NVIDIA_API_KEY)}" ` +
       `--config "OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1" 2>&1 || true`,
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider nvidia-nim --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider nvidia-nim --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   } else if (provider === "vllm-local") {
@@ -598,7 +599,7 @@ async function setupInference(sandboxName, model, provider) {
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider vllm-local --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider vllm-local --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   } else if (provider === "ollama-local") {
@@ -611,7 +612,7 @@ async function setupInference(sandboxName, model, provider) {
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider ollama-local --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider ollama-local --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   }

@@ -160,9 +160,9 @@ function startNimContainer(sandboxName, model, port = 8000) {
 
   // NGC_API_KEY is required by NIM images to pull model weights from NGC.
   // Single-quote the value to prevent shell interpretation of special chars.
+  const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
   const ngcKey = process.env.NGC_API_KEY || process.env.NVIDIA_API_KEY || "";
-  const safeNgcKey = ngcKey.replace(/'/g, "'\\''");
-  const envFlags = ngcKey ? `-e NGC_API_KEY='${safeNgcKey}'` : "";
+  const envFlags = ngcKey ? `-e NGC_API_KEY=${shellQuote(ngcKey)}` : "";
 
   console.log(`  Starting NIM container: ${name}`);
   run(
