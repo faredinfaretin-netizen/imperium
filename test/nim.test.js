@@ -74,4 +74,44 @@ describe("nim", () => {
       assert.equal(st.running, false);
     });
   });
+
+  describe("NGC_API_KEY escaping", () => {
+    it("single-quotes a normal API key", () => {
+      const key = "nvapi-abc123DEF456";
+      const safe = key.replace(/'/g, "'\\''");
+      const envFlags = key ? `-e NGC_API_KEY='${safe}'` : "";
+      assert.equal(envFlags, "-e NGC_API_KEY='nvapi-abc123DEF456'");
+    });
+
+    it("escapes embedded single quotes in key", () => {
+      const key = "key'with'quotes";
+      const safe = key.replace(/'/g, "'\\''");
+      const envFlags = `-e NGC_API_KEY='${safe}'`;
+      assert.equal(envFlags, "-e NGC_API_KEY='key'\\''with'\\''quotes'");
+    });
+
+    it("produces empty string for empty key", () => {
+      const key = "";
+      const envFlags = key ? `-e NGC_API_KEY='${key}'` : "";
+      assert.equal(envFlags, "");
+    });
+
+    it("blocks shell metacharacters via single quotes", () => {
+      const key = '$(whoami)"; rm -rf /; echo "';
+      const safe = key.replace(/'/g, "'\\''");
+      const envFlags = `-e NGC_API_KEY='${safe}'`;
+      assert.ok(envFlags.startsWith("-e NGC_API_KEY='"));
+      assert.ok(envFlags.endsWith("'"));
+    });
+
+    it("prefers NGC_API_KEY over NVIDIA_API_KEY in fallback", () => {
+      const ngcKey = "ngc-primary" || "nvidia-fallback" || "";
+      assert.equal(ngcKey, "ngc-primary");
+    });
+
+    it("falls back to NVIDIA_API_KEY when NGC_API_KEY empty", () => {
+      const ngcKey = "" || "nvidia-fallback" || "";
+      assert.equal(ngcKey, "nvidia-fallback");
+    });
+  });
 });

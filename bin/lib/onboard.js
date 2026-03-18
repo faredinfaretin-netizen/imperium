@@ -38,12 +38,14 @@ async function promptOrDefault(question, envVar, defaultValue) {
 
 // ── Helpers ──────────────────────────────────────────────────────
 
+/** Print a formatted step header (e.g. "[1/7] Preflight checks"). */
 function step(n, total, msg) {
   console.log("");
   console.log(`  [${n}/${total}] ${msg}`);
   console.log(`  ${"─".repeat(50)}`);
 }
 
+/** Return true if Docker (or Podman) is available and responsive. */
 function isDockerRunning() {
   try {
     runCapture("docker info", { ignoreError: false });
@@ -53,6 +55,7 @@ function isDockerRunning() {
   }
 }
 
+/** Return true if the openshell CLI is on PATH. */
 function isOpenshellInstalled() {
   try {
     runCapture("command -v openshell");
@@ -62,6 +65,7 @@ function isOpenshellInstalled() {
   }
 }
 
+/** Attempt to install the openshell CLI and return true on success. */
 function installOpenshell() {
   console.log("  Installing openshell CLI...");
   run(`bash "${path.join(SCRIPTS, "install-openshell.sh")}"`, { ignoreError: true });
@@ -123,6 +127,10 @@ function getNonInteractiveModel(providerKey) {
 
 // ── Step 1: Preflight ────────────────────────────────────────────
 
+/**
+ * Step 1: Run preflight checks (Docker, openshell, cgroup, GPU).
+ * @returns {Promise<object|null>} GPU detection result.
+ */
 async function preflight() {
   step(1, 7, "Preflight checks");
 
@@ -195,6 +203,10 @@ async function preflight() {
 
 // ── Step 2: Gateway ──────────────────────────────────────────────
 
+/**
+ * Step 2: Start the OpenShell gateway and verify health.
+ * @param {object|null} gpu - GPU detection result from preflight.
+ */
 async function startGateway(gpu) {
   step(2, 7, "Starting OpenShell gateway");
 
@@ -240,6 +252,13 @@ async function startGateway(gpu) {
 
 // ── Step 3: Sandbox ──────────────────────────────────────────────
 
+/**
+ * Create a sandboxed environment for the given GPU configuration.
+ * Forwards NVIDIA_API_KEY and NGC_API_KEY to the sandbox with
+ * single-quote escaping to prevent shell injection.
+ * @param {object|null} gpu - GPU detection result from nim.detectGpu().
+ * @returns {Promise<string>} The sandbox name.
+ */
 async function createSandbox(gpu) {
   step(3, 7, "Creating sandbox");
 
@@ -301,10 +320,14 @@ async function createSandbox(gpu) {
   // --gpu is intentionally omitted. See comment in startGateway().
 
   console.log(`  Creating sandbox '${sandboxName}' (this takes a few minutes on first run)...`);
+  const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
   const chatUiUrl = process.env.CHAT_UI_URL || 'http://127.0.0.1:18789';
-  const envArgs = [`CHAT_UI_URL=${chatUiUrl}`];
+  const envArgs = [`CHAT_UI_URL=${shellQuote(chatUiUrl)}`];
   if (process.env.NVIDIA_API_KEY) {
-    envArgs.push(`NVIDIA_API_KEY=${process.env.NVIDIA_API_KEY}`);
+    envArgs.push(`NVIDIA_API_KEY=${shellQuote(process.env.NVIDIA_API_KEY)}`);
+  }
+  if (process.env.NGC_API_KEY) {
+    envArgs.push(`NGC_API_KEY=${shellQuote(process.env.NGC_API_KEY)}`);
   }
   // set -o pipefail ensures the openshell exit code propagates through the awk pipe.
   // Without it, awk's exit code (always 0) would mask a failed sandbox create.
@@ -332,6 +355,12 @@ async function createSandbox(gpu) {
 
 // ── Step 4: NIM ──────────────────────────────────────────────────
 
+/**
+ * Step 4: Configure the inference backend (NIM, cloud, Ollama, or vLLM).
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {object|null} gpu - GPU detection result.
+ * @returns {Promise<{ model: string, provider: string }>}
+ */
 async function setupNim(sandboxName, gpu) {
   step(4, 7, "Configuring inference (NIM)");
 
@@ -537,19 +566,27 @@ async function setupNim(sandboxName, gpu) {
 
 // ── Step 5: Inference provider ───────────────────────────────────
 
+/**
+ * Step 5: Create the OpenShell inference provider and route.
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {string} model - Model name.
+ * @param {string} provider - Provider key (nvidia-nim, vllm-local, ollama-local).
+ */
 async function setupInference(sandboxName, model, provider) {
   step(5, 7, "Setting up inference provider");
+
+  const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
 
   if (provider === "nvidia-nim") {
     // Create nvidia-nim provider
     run(
       `openshell provider create --name nvidia-nim --type openai ` +
-      `--credential "NVIDIA_API_KEY=${process.env.NVIDIA_API_KEY}" ` +
+      `--credential "NVIDIA_API_KEY=${shellQuote(process.env.NVIDIA_API_KEY)}" ` +
       `--config "OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1" 2>&1 || true`,
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider nvidia-nim --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider nvidia-nim --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   } else if (provider === "vllm-local") {
@@ -562,7 +599,7 @@ async function setupInference(sandboxName, model, provider) {
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider vllm-local --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider vllm-local --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   } else if (provider === "ollama-local") {
@@ -575,7 +612,7 @@ async function setupInference(sandboxName, model, provider) {
       { ignoreError: true }
     );
     run(
-      `openshell inference set --no-verify --provider ollama-local --model ${model} 2>/dev/null || true`,
+      `openshell inference set --no-verify --provider ollama-local --model "${model}" 2>/dev/null || true`,
       { ignoreError: true }
     );
   }
@@ -586,6 +623,10 @@ async function setupInference(sandboxName, model, provider) {
 
 // ── Step 6: OpenClaw ─────────────────────────────────────────────
 
+/**
+ * Step 6: Set up OpenClaw inside the sandbox.
+ * @param {string} sandboxName - Sandbox identifier.
+ */
 async function setupOpenclaw(sandboxName) {
   step(6, 7, "Setting up OpenClaw inside sandbox");
 
@@ -599,6 +640,10 @@ async function setupOpenclaw(sandboxName) {
 
 // ── Step 7: Policy presets ───────────────────────────────────────
 
+/**
+ * Step 7: Apply network-policy presets to the sandbox.
+ * @param {string} sandboxName - Sandbox identifier.
+ */
 async function setupPolicies(sandboxName) {
   step(7, 7, "Policy presets");
 
@@ -710,6 +755,12 @@ async function setupPolicies(sandboxName) {
 
 // ── Dashboard ────────────────────────────────────────────────────
 
+/**
+ * Print the post-onboarding status dashboard.
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {string} model - Active model name.
+ * @param {string} provider - Active provider key.
+ */
 function printDashboard(sandboxName, model, provider) {
   const nimStat = nim.nimStatus(sandboxName);
   const nimLabel = nimStat.running ? "running" : "not running";
@@ -734,6 +785,7 @@ function printDashboard(sandboxName, model, provider) {
 
 // ── Main ─────────────────────────────────────────────────────────
 
+/** Main entry point: run the full 7-step onboarding wizard. */
 async function onboard(opts = {}) {
   NON_INTERACTIVE = opts.nonInteractive || process.env.NEMOCLAW_NON_INTERACTIVE === "1";
 
