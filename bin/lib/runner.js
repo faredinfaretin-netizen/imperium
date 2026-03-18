@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const SCRIPTS = path.join(ROOT, "scripts");
 
 /**
- * Detect a container runtime socket (Colima first, then Docker Desktop, then Podman).
+ * Detect a container runtime socket (Colima first, then Docker Desktop, then native Docker, then Podman).
  * Returns the socket path or null.
  *
  * @param {object} [opts] — DI overrides for testing
