@@ -107,4 +107,32 @@ describe("detectContainerSocket", () => {
     });
     assert.equal(result, qemuPath);
   });
+
+  it("detects /run/docker.sock on native Linux and WSL2", () => {
+    const result = detectContainerSocket({
+      home: "/home/test",
+      existsSync: (p) => p === "/run/docker.sock",
+      uid: 1000,
+    });
+    assert.equal(result, "/run/docker.sock");
+  });
+
+  it("detects /var/run/docker.sock fallback", () => {
+    const result = detectContainerSocket({
+      home: "/home/test",
+      existsSync: (p) => p === "/var/run/docker.sock",
+      uid: 1000,
+    });
+    assert.equal(result, "/var/run/docker.sock");
+  });
+
+  it("prefers Colima over native Linux socket", () => {
+    const colima = "/home/test/.colima/default/docker.sock";
+    const result = detectContainerSocket({
+      home: "/home/test",
+      existsSync: (p) => p === colima || p === "/run/docker.sock",
+      uid: 1000,
+    });
+    assert.equal(result, colima);
+  });
 });

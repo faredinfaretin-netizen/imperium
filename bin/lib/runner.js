@@ -28,6 +28,9 @@ function detectContainerSocket(opts) {
     path.join(home, ".config/colima/default/docker.sock"),
     // Docker Desktop (macOS)
     path.join(home, ".docker/run/docker.sock"),
+    // Native Linux / WSL2
+    "/run/docker.sock",
+    "/var/run/docker.sock",
     // Podman machine
     path.join(home, ".local/share/containers/podman/machine/podman.sock"),
     `/run/user/${uid}/podman/podman.sock`,
