@@ -75,6 +75,17 @@ describe("detectContainerSocket", () => {
     assert.equal(result, colimaPath);
   });
 
+  it("prefers native Linux socket over Podman", () => {
+    const podmanPath = "/home/test/.local/share/containers/podman/machine/podman.sock";
+
+    const result = detectContainerSocket({
+      home: "/home/test",
+      existsSync: (p) => p === "/run/docker.sock" || p === podmanPath,
+      uid: 1000,
+    });
+    assert.equal(result, "/run/docker.sock");
+  });
+
   it("falls back to Podman when Colima absent", () => {
     const podmanPath = "/home/test/.local/share/containers/podman/machine/podman.sock";
 
