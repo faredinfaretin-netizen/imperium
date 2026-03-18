@@ -6,15 +6,18 @@
 const { run, runCapture } = require("./runner");
 const nimImages = require("./nim-images.json");
 
+/** Derive the Docker container name for a given sandbox. */
 function containerName(sandboxName) {
   return `nemoclaw-nim-${sandboxName}`;
 }
 
+/** Look up the NIM container image for a model name. Returns null if unknown. */
 function getImageForModel(modelName) {
   const entry = nimImages.models.find((m) => m.name === modelName);
   return entry ? entry.image : null;
 }
 
+/** Return the list of available NIM models with name, image, and VRAM requirement. */
 function listModels() {
   return nimImages.models.map((m) => ({
     name: m.name,
@@ -23,6 +26,11 @@ function listModels() {
   }));
 }
 
+/**
+ * Detect the GPU type and capabilities of the current machine.
+ * Supports NVIDIA (discrete and DGX Spark GB10) and Apple Silicon.
+ * @returns {{ type: string, count: number, totalMemoryMB: number, nimCapable: boolean }|null}
+ */
 function detectGpu() {
   // Try NVIDIA first — query VRAM
   try {
@@ -114,6 +122,11 @@ function detectGpu() {
   return null;
 }
 
+/**
+ * Pull the NIM Docker image for the specified model.
+ * @param {string} model - NIM model name.
+ * @returns {string} The Docker image tag.
+ */
 function pullNimImage(model) {
   const image = getImageForModel(model);
   if (!image) {
@@ -158,6 +171,12 @@ function startNimContainer(sandboxName, model, port = 8000) {
   return name;
 }
 
+/**
+ * Poll the NIM health endpoint until it responds or the timeout expires.
+ * @param {number} [port=8000] - Port where NIM is listening.
+ * @param {number} [timeout=300] - Maximum seconds to wait.
+ * @returns {boolean} True if NIM became healthy within the timeout.
+ */
 function waitForNimHealth(port = 8000, timeout = 300) {
   const start = Date.now();
   const interval = 5000;
@@ -180,6 +199,10 @@ function waitForNimHealth(port = 8000, timeout = 300) {
   return false;
 }
 
+/**
+ * Stop and remove the NIM container for a sandbox.
+ * @param {string} sandboxName - Sandbox identifier.
+ */
 function stopNimContainer(sandboxName) {
   const name = containerName(sandboxName);
   console.log(`  Stopping NIM container: ${name}`);
@@ -187,6 +210,11 @@ function stopNimContainer(sandboxName) {
   run(`docker rm ${name} 2>/dev/null || true`, { ignoreError: true });
 }
 
+/**
+ * Check the running status and health of a sandbox's NIM container.
+ * @param {string} sandboxName - Sandbox identifier.
+ * @returns {{ running: boolean, healthy?: boolean, container: string, state?: string }}
+ */
 function nimStatus(sandboxName) {
   const name = containerName(sandboxName);
   try {

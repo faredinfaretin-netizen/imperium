@@ -38,12 +38,14 @@ async function promptOrDefault(question, envVar, defaultValue) {
 
 // ── Helpers ──────────────────────────────────────────────────────
 
+/** Print a formatted step header (e.g. "[1/7] Preflight checks"). */
 function step(n, total, msg) {
   console.log("");
   console.log(`  [${n}/${total}] ${msg}`);
   console.log(`  ${"─".repeat(50)}`);
 }
 
+/** Return true if Docker (or Podman) is available and responsive. */
 function isDockerRunning() {
   try {
     runCapture("docker info", { ignoreError: false });
@@ -53,6 +55,7 @@ function isDockerRunning() {
   }
 }
 
+/** Return true if the openshell CLI is on PATH. */
 function isOpenshellInstalled() {
   try {
     runCapture("command -v openshell");
@@ -62,6 +65,7 @@ function isOpenshellInstalled() {
   }
 }
 
+/** Attempt to install the openshell CLI and return true on success. */
 function installOpenshell() {
   console.log("  Installing openshell CLI...");
   run(`bash "${path.join(SCRIPTS, "install-openshell.sh")}"`, { ignoreError: true });
@@ -123,6 +127,10 @@ function getNonInteractiveModel(providerKey) {
 
 // ── Step 1: Preflight ────────────────────────────────────────────
 
+/**
+ * Step 1: Run preflight checks (Docker, openshell, cgroup, GPU).
+ * @returns {Promise<object|null>} GPU detection result.
+ */
 async function preflight() {
   step(1, 7, "Preflight checks");
 
@@ -195,6 +203,10 @@ async function preflight() {
 
 // ── Step 2: Gateway ──────────────────────────────────────────────
 
+/**
+ * Step 2: Start the OpenShell gateway and verify health.
+ * @param {object|null} gpu - GPU detection result from preflight.
+ */
 async function startGateway(gpu) {
   step(2, 7, "Starting OpenShell gateway");
 
@@ -344,6 +356,12 @@ async function createSandbox(gpu) {
 
 // ── Step 4: NIM ──────────────────────────────────────────────────
 
+/**
+ * Step 4: Configure the inference backend (NIM, cloud, Ollama, or vLLM).
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {object|null} gpu - GPU detection result.
+ * @returns {Promise<{ model: string, provider: string }>}
+ */
 async function setupNim(sandboxName, gpu) {
   step(4, 7, "Configuring inference (NIM)");
 
@@ -549,6 +567,12 @@ async function setupNim(sandboxName, gpu) {
 
 // ── Step 5: Inference provider ───────────────────────────────────
 
+/**
+ * Step 5: Create the OpenShell inference provider and route.
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {string} model - Model name.
+ * @param {string} provider - Provider key (nvidia-nim, vllm-local, ollama-local).
+ */
 async function setupInference(sandboxName, model, provider) {
   step(5, 7, "Setting up inference provider");
 
@@ -598,6 +622,10 @@ async function setupInference(sandboxName, model, provider) {
 
 // ── Step 6: OpenClaw ─────────────────────────────────────────────
 
+/**
+ * Step 6: Set up OpenClaw inside the sandbox.
+ * @param {string} sandboxName - Sandbox identifier.
+ */
 async function setupOpenclaw(sandboxName) {
   step(6, 7, "Setting up OpenClaw inside sandbox");
 
@@ -611,6 +639,10 @@ async function setupOpenclaw(sandboxName) {
 
 // ── Step 7: Policy presets ───────────────────────────────────────
 
+/**
+ * Step 7: Apply network-policy presets to the sandbox.
+ * @param {string} sandboxName - Sandbox identifier.
+ */
 async function setupPolicies(sandboxName) {
   step(7, 7, "Policy presets");
 
@@ -722,6 +754,12 @@ async function setupPolicies(sandboxName) {
 
 // ── Dashboard ────────────────────────────────────────────────────
 
+/**
+ * Print the post-onboarding status dashboard.
+ * @param {string} sandboxName - Sandbox identifier.
+ * @param {string} model - Active model name.
+ * @param {string} provider - Active provider key.
+ */
 function printDashboard(sandboxName, model, provider) {
   const nimStat = nim.nimStatus(sandboxName);
   const nimLabel = nimStat.running ? "running" : "not running";
@@ -746,6 +784,7 @@ function printDashboard(sandboxName, model, provider) {
 
 // ── Main ─────────────────────────────────────────────────────────
 
+/** Main entry point: run the full 7-step onboarding wizard. */
 async function onboard(opts = {}) {
   NON_INTERACTIVE = opts.nonInteractive || process.env.NEMOCLAW_NON_INTERACTIVE === "1";
 
