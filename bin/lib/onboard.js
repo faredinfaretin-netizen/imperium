@@ -240,6 +240,13 @@ async function startGateway(gpu) {
 
 // ── Step 3: Sandbox ──────────────────────────────────────────────
 
+/**
+ * Create a sandboxed environment for the given GPU configuration.
+ * Forwards NVIDIA_API_KEY and NGC_API_KEY to the sandbox with
+ * single-quote escaping to prevent shell injection.
+ * @param {object|null} gpu - GPU detection result from nim.detectGpu().
+ * @returns {Promise<string>} The sandbox name.
+ */
 async function createSandbox(gpu) {
   step(3, 7, "Creating sandbox");
 

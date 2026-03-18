@@ -125,6 +125,15 @@ function pullNimImage(model) {
   return image;
 }
 
+/**
+ * Start a NIM container for the given sandbox and model.
+ * Passes NGC_API_KEY (falling back to NVIDIA_API_KEY) with single-quote
+ * escaping to prevent shell injection.
+ * @param {string} sandboxName - Sandbox identifier used to derive the container name.
+ * @param {string} model - NIM model name (must exist in nim-images.json).
+ * @param {number} [port=8000] - Host port to bind to the container's port 8000.
+ * @returns {string} The Docker container name.
+ */
 function startNimContainer(sandboxName, model, port = 8000) {
   const name = containerName(sandboxName);
   const image = getImageForModel(model);
