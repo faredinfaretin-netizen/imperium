@@ -246,8 +246,24 @@ verify_nemoclaw() {
 # 5. Onboard
 # ---------------------------------------------------------------------------
 run_onboard() {
-  info "Running nemoclaw onboard…"
-  nemoclaw onboard
+  # When this script is piped (curl | bash), stdin is consumed by the pipe
+  # and interactive prompts receive no input. Redirect stdin from /dev/tty
+  # to restore terminal input for the onboard wizard.
+  if [ ! -t 0 ]; then
+    if [ -e /dev/tty ]; then
+      info "Running nemoclaw onboard…"
+      nemoclaw onboard < /dev/tty
+    else
+      # No terminal available (CI, Docker without TTY) — skip interactive onboard
+      warn "No terminal detected — skipping interactive onboard."
+      echo ""
+      echo "  Run 'nemoclaw onboard' manually to complete setup."
+      echo ""
+    fi
+  else
+    info "Running nemoclaw onboard…"
+    nemoclaw onboard
+  fi
 }
 
 # ---------------------------------------------------------------------------
