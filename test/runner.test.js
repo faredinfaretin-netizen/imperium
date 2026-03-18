@@ -52,6 +52,17 @@ describe("detectContainerSocket", () => {
     assert.equal(result, dockerDesktopPath);
   });
 
+  it("prefers Docker Desktop over native Linux socket", () => {
+    const dockerDesktopPath = "/home/test/.docker/run/docker.sock";
+
+    const result = detectContainerSocket({
+      home: "/home/test",
+      existsSync: (p) => p === dockerDesktopPath || p === "/run/docker.sock",
+      uid: 1000,
+    });
+    assert.equal(result, dockerDesktopPath);
+  });
+
   it("prefers Colima over Podman when both exist", () => {
     const colimaPath = "/home/test/.colima/default/docker.sock";
     const podmanPath = "/home/test/.local/share/containers/podman/machine/podman.sock";
